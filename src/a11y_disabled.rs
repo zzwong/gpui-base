@@ -1,3 +1,4 @@
+// Modified by the rex-ox project to expose editor access states.
 //! Disabled semantics on a control's accessibility node.
 //!
 //! GPUI has no `aria_disabled` setter, so a disabled control would reach
@@ -13,11 +14,24 @@ use gpui::{
 pub struct A11yDisabled<E> {
     inner: E,
     disabled: bool,
+    editor_read_only: Option<bool>,
 }
 
 impl<E> A11yDisabled<E> {
     pub(crate) fn new(inner: E, disabled: bool) -> Self {
-        Self { inner, disabled }
+        Self {
+            inner,
+            disabled,
+            editor_read_only: None,
+        }
+    }
+
+    pub(crate) fn editor(inner: E, disabled: bool, readonly: bool) -> Self {
+        Self {
+            inner,
+            disabled,
+            editor_read_only: Some(readonly || disabled),
+        }
     }
 }
 
@@ -123,7 +137,10 @@ impl<E: Element> Element for A11yDisabled<E> {
         cx: &mut App,
     ) {
         // This wrapper is the shared control root in both Base and Component.
-        crate::reveal_tab_focus::control(bounds, window);
+        // The input frame already handles scrolling the control into view.
+        if self.editor_read_only.is_none() {
+            crate::reveal_tab_focus::control(bounds, window);
+        }
         self.inner
             .paint(id, inspector, bounds, layout, prepaint, window, cx)
     }
@@ -136,6 +153,9 @@ impl<E: Element> Element for A11yDisabled<E> {
         self.inner.write_a11y_info(node);
         if self.disabled {
             node.set_disabled();
+        }
+        if self.editor_read_only == Some(true) {
+            node.set_read_only();
         }
     }
 

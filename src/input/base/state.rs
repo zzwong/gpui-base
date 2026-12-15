@@ -1,4 +1,4 @@
-// Modified by the rex-ox project to stop caret blinking in inactive windows.
+// Modified by the rex-ox project to stop inactive caret timers and expose editor access states.
 //! A text input field that allows the user to enter text.
 //!
 //! Based on the `Input` example from the `gpui` crate.
@@ -6379,7 +6379,8 @@ impl<M: InputModeKind> InputBaseState<M> {
 
         // Actions only one mode handles are registered by that mode, where
         // `Self` is concrete enough to name its own entity type.
-        M::register_actions(element, &entity, window)
+        let element = M::register_actions(element, &entity, window);
+        crate::a11y_disabled::A11yDisabled::editor(element, self.disabled, self.readonly)
             .test_support()
             .track_focus(&self.focus_handle)
     }
@@ -6403,6 +6404,28 @@ mod tests {
         state.read_with(cx, |state, _| {
             assert_eq!(state.value(), "hello");
             assert_eq!(state.display_map().wrap_row_count(), 1);
+        });
+    }
+
+    #[gpui::test]
+    fn accessibility_editor_reports_live_editability(cx: &mut TestAppContext) {
+        use gpui::Element as _;
+        cx.update(crate::init);
+        let (state, cx) = cx.add_window_view(crate::input::InputState::new);
+        cx.update(|window, cx| {
+            state.update(cx, |state, cx| {
+                state.set_accessibility(InputAccessibility::new(Some(gpui::Role::TextInput)));
+                for (disabled, readonly) in [(true, false), (false, true), (false, false)] {
+                    state.set_disabled(disabled, cx);
+                    state.set_readonly(readonly, cx);
+                    let editor = state.render(window, cx).into_element();
+                    assert_eq!(editor.a11y_role(), Some(gpui::Role::TextInput));
+                    let mut node = gpui::accesskit::Node::new(gpui::Role::TextInput);
+                    editor.write_a11y_info(&mut node);
+                    assert_eq!(node.is_disabled(), disabled);
+                    assert_eq!(node.is_read_only(), disabled || readonly);
+                }
+            });
         });
     }
 
