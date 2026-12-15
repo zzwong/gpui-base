@@ -153,6 +153,9 @@ impl<E: Element> Element for A11yDisabled<E> {
         self.inner.write_a11y_info(node);
         if self.disabled {
             node.set_disabled();
+            if self.editor_read_only.is_some() {
+                node.remove_action(accesskit::Action::Focus);
+            }
         }
         if self.editor_read_only == Some(true) {
             node.set_read_only();

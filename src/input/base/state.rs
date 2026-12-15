@@ -6424,6 +6424,11 @@ mod tests {
                     editor.write_a11y_info(&mut node);
                     assert_eq!(node.is_disabled(), disabled);
                     assert_eq!(node.is_read_only(), disabled || readonly);
+                    assert_eq!(node.supports_action(gpui::accesskit::Action::Focus), !disabled);
+                    assert_eq!(
+                        node.supports_action(gpui::accesskit::Action::SetValue),
+                        !disabled && !readonly
+                    );
                 }
             });
         });
